@@ -105,7 +105,7 @@
     "Tinggi - verifikasi lapangan": 0.61,
     "Sedang": 0.23,
     "Rendah": 0.75,
-    "Bersyarat (di bawah LLWS)": 4.08
+    "Bersyarat (di bawah LLWS)": 1.85
    },
    "prioritas_masyarakat_ha": {
     "Tinggi": 4.28,
@@ -187,9 +187,9 @@
    "prioritas_ahp_ha": {
     "Tinggi": 1.25,
     "Tinggi - verifikasi lapangan": 0.0,
-    "Sedang": 0.35,
+    "Sedang": 0.34,
     "Rendah": 0.0,
-    "Bersyarat (di bawah LLWS)": 13.06
+    "Bersyarat (di bawah LLWS)": 13.04
    },
    "prioritas_masyarakat_ha": {
     "Tinggi": 1.22,
@@ -430,7 +430,7 @@
    }
   }
  },
- "dibangun": "2026-12-07 12:09",
+ "dibangun": "2026-12-07 16:04",
  "metode": {
   "Validasi ACA (v08)": "ACA divalidasi dengan 1.563 titik substrat lapangan (titik transek perahu dan plot transek vegetasi). Hanya 659 titik berada dalam cakupan ACA. Akurasi keseluruhan 20%, kappa 0,05; ACA menangkap 13% titik karang/lamun lapangan dan sebagian besar kelas Rubble ACA di lapangan berupa pasir. Karena itu dari ACA hanya kelas karang yang dipakai, sebagai faktor pembatas.",
   "Hindari karang/lamun (v08)": "Dari ACA hanya kelas Coral/Algae yang dipakai, sebagai faktor pembatas (skor substrat 1 → N); kelas pasir, rubble, batu, dan lamun ACA tidak dipakai. Sel ≤ 30 m dari titik lapangan berkelas karang, lamun, atau batu juga diberi skor 1. Skor substrat lain hanya dari titik lapangan (≤ 50 m didahulukan, lalu ≤ 150 m); sel tanpa titik lapangan dinormalisasi bobotnya.",
@@ -439,7 +439,7 @@
  },
  "total": {
   "sesuai_ha": 126.26,
-  "prioritas_ahp_ha": 93.57,
+  "prioritas_ahp_ha": 91.31,
   "prioritas_masyarakat_ha": 38.77
  }
 }

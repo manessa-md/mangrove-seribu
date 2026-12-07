@@ -48,6 +48,7 @@ def prioritas_terbaru(an_dir=None):
                   if (m := re.search(r"_v(\d+)(_Edited)?\.gpkg$", f.name)))
     lyr = next(n for n, _ in pyogrio.list_layers(f) if str(n).startswith("lokasi_prioritas"))
     g = gpd.read_file(f, layer=lyr).to_crs(UTM)
+    g["luas_ha"] = (g.area / 1e4).round(2)   # hitung ulang dari geometri (poligon bisa dipotong manual, mis. v14_Edited)
     c = g.representative_point()
     if "x_utm" not in g.columns:
         g["x_utm"], g["y_utm"] = c.x.round(1), c.y.round(1)
