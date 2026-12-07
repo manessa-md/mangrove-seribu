@@ -50,7 +50,7 @@
   }
 
   /* ---- palet ---- */
-  const PRIOR = { Tinggi: "#c0392b", Sedang: "#e68a2e", Rendah: "#f2d16b", Rekayasa: "#8e6c8a" };   // Rekayasa = S3 di bawah LLWS, perlu guludan
+  const PRIOR = { Tinggi: "#c0392b", "Tinggi - verifikasi lapangan": "#e0607e", Sedang: "#e68a2e", Rendah: "#f2d16b", "Bersyarat (di bawah LLWS)": "#5b8fb9", Rekayasa: "#8e6c8a" };   // Rekayasa = S3 di bawah LLWS, perlu guludan
   const KES = { S1: "#1a9850", S2: "#91cf60", S3: "#d9ef8b" };
   const KES_NM = { S1: "S1 sangat sesuai", S2: "S2 sesuai", S3: "S3 sesuai bersyarat" };
   const KELAS_S2 = { lebat: "#0b5d3b", sedang: "#3f9c5a", jarang: "#a5d36e" };
@@ -380,7 +380,7 @@
         ${a.masukan && a.masukan.struktur_ha != null ? `<tr><td>Dikeluarkan: struktur pantai / jalur kapal</td><td>${fmt(a.masukan.struktur_ha)} / ${fmt(a.masukan.jalur_ha)} ha</td></tr>
         <tr><td>Zona terlindung breakwater</td><td>${fmt(a.masukan.terlindung_ha)} ha <small class="muted">(${fmt(a.masukan.sesuai_terlindung_ha)} ha sesuai)</small></td></tr>` : ""}
         <tr><td colspan="2"><b>2. Prioritas pemulihan (sesuai + disetujui masyarakat)</b></td></tr>
-        ${KP.map(c => `<tr><td><span class="sw" style="background:${PRIOR[c]}"></span> ${c === "Rekayasa" ? "Rekayasa (guludan)" : "Prioritas " + c.toLowerCase()}</td><td>${fmt(pm[c])} ha <small class="muted">dari ${fmt(pa[c])} ha AHP</small></td></tr>`).join("")}
+        ${KP.map(c => `<tr><td><span class="sw" style="background:${PRIOR[c]}"></span> ${c === "Rekayasa" ? "Rekayasa (guludan)" : c.startsWith("Bersyarat") ? c : "Prioritas " + c.toLowerCase()}</td><td>${fmt(pm[c])} ha <small class="muted">dari ${fmt(pa[c])} ha AHP</small></td></tr>`).join("")}
         <tr><td>Total prioritas</td><td>${fmt(tot(pm))} ha</td></tr></table>
       ${fg ? (a.setuju_tidak_sesuai_ha > 0.05 ? `<p class="muted" style="font-size:.8rem">${fmt(a.setuju_tidak_sesuai_ha)} ha area yang disetujui masyarakat tidak termasuk kelas S1–S3 (mangrove eksisting, daratan, elevasi di luar zona pasut, struktur pantai, atau jalur kapal).</p>` : "")
         : `<div class="note">Belum ada peta FGD untuk pulau ini, sehingga prioritas belum dapat dipadukan dengan keinginan masyarakat.</div>`}
@@ -531,14 +531,14 @@
     <h2>Hasil analisis terbaru</h2>
     <p class="cap">Kesesuaian ${esc(AN.versi || S.kesesuaian.versi)} &amp; lokasi prioritas ${esc(AN.versi_prioritas || AN.versi || "")} · gelombang 4 musim v03 · luas mangrove Sentinel-2 SR ${S.s2sr_tahun[0]}–${S.s2sr_tahun.at(-1)} · garis pantai DSAS 1990–2025.</p>
     <h3>Ringkasan per pulau</h3>
-    <div class="dtable-wrap"><table class="dtable"><thead><tr><th>Pulau</th><th>Sesuai S1–S3 = prioritas AHP (ha)</th><th>Disetujui FGD (ha)</th><th>Mangrove 2025 (ha)</th><th>Hs maks (m)</th></tr></thead>
+    <div class="dtable-wrap"><table class="dtable"><thead><tr><th>Pulau</th><th>Sesuai S1–S3 (ha)</th><th>Prioritas AHP (ha)</th><th>Disetujui FGD (ha)</th><th>Mangrove 2025 (ha)</th><th>Hs maks (m)</th></tr></thead>
     <tbody>${KODE.map(k => { const a = AP[k] || {}, ks = a.kesesuaian_ha || {}, g = (GL.pulau || {})[k];
-      return `<tr><td>${PULAU[k]}</td><td>${fmt((ks.S1 || 0) + (ks.S2 || 0) + (ks.S3 || 0))}</td>
+      return `<tr><td>${PULAU[k]}</td><td>${fmt((ks.S1 || 0) + (ks.S2 || 0) + (ks.S3 || 0))}</td><td>${fmt(sumHa(a.prioritas_ahp_ha))}</td>
         <td>${SO.persetujuan && SO.persetujuan[k] ? fmt(sumHa(a.prioritas_masyarakat_ha)) : "<span class=muted>–</span>"}</td>
         <td>${fmt(S.luas_digitasi_2025[k])}</td><td>${g ? fmt(g.ekstrem.Hs_maks) : "–"}</td></tr>`; }).join("")}
-      <tr><td><b>Total</b></td><td><b>${fmt(AN.total?.sesuai_ha)}</b></td><td><b>${fmt(AN.total?.prioritas_masyarakat_ha)}</b></td>
+      <tr><td><b>Total</b></td><td><b>${fmt(AN.total?.sesuai_ha)}</b></td><td><b>${fmt(AN.total?.prioritas_ahp_ha)}</b></td><td><b>${fmt(AN.total?.prioritas_masyarakat_ha)}</b></td>
         <td><b>${fmt(KODE.reduce((x, k) => x + (S.luas_digitasi_2025[k] || 0), 0))}</b></td><td></td></tr></tbody></table></div>
-    <p class="cap">Seluruh area S1–S3 masuk prioritas AHP (tinggi/sedang/rendah). "Disetujui FGD" = bagian prioritas yang berada di area setuju ditanami menurut FGD; Hs maks = tinggi gelombang ekstrem pesisir 4 musim (HHWS).</p>
+    <p class="cap">Prioritas AHP = lokasi prioritas ${esc(AN.versi_prioritas || "")} (${KP.map(c => c.toLowerCase()).join(", ")}). "Disetujui FGD" = bagian prioritas yang berada di area setuju ditanami menurut FGD; Hs maks = tinggi gelombang ekstrem pesisir 4 musim (HHWS).</p>
     <h3>Kesesuaian lahan pemulihan (ha)</h3>
     <div class="chartbox" style="height:280px"><canvas id="ch-sesuai"></canvas></div>
     <h3>Prioritas pemulihan: AHP vs disetujui masyarakat (ha)</h3>

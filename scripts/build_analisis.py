@@ -34,7 +34,8 @@ def versi_terbaru():
     return f"v{max(v):02d}"
 
 
-KELAS_P = ["Tinggi", "Sedang", "Rendah", "Rekayasa"]   # Rekayasa (v07+): S3 di bawah LLWS, perlu guludan
+KELAS_P = ["Tinggi", "Tinggi - verifikasi lapangan", "Sedang", "Rendah", "Bersyarat (di bawah LLWS)", "Rekayasa"]
+# Rekayasa (v07–v09): S3 di bawah LLWS, perlu guludan; v10+: "Tinggi - verifikasi lapangan" dan "Bersyarat (di bawah LLWS)"
 
 
 def prioritas_terbaru(an_dir=None):
@@ -42,7 +43,9 @@ def prioritas_terbaru(an_dir=None):
     Versi prioritas berjalan sendiri (v08 dibangun dari kesesuaian v07). Nama layer: lokasi_prioritas[_vNN]."""
     import pyogrio
     d = Path(an_dir or AN) / "09_Lokasi_Prioritas"
-    v, f = max((int(m.group(1)), f) for f in d.glob("MGV-KS_LokasiPrioritas_KS_v*.gpkg") if (m := re.search(r"_v(\d+)\.gpkg$", f.name)))
+    # versi tertinggi; untuk versi yang sama, berkas *_Edited (hasil sunting manual tim) diutamakan
+    v, _, f = max((int(m.group(1)), bool(m.group(2)), f) for f in d.glob("MGV-KS_LokasiPrioritas_KS_v*.gpkg")
+                  if (m := re.search(r"_v(\d+)(_Edited)?\.gpkg$", f.name)))
     lyr = next(n for n, _ in pyogrio.list_layers(f) if str(n).startswith("lokasi_prioritas"))
     g = gpd.read_file(f, layer=lyr).to_crs(UTM)
     c = g.representative_point()
@@ -180,7 +183,7 @@ def main():
     fs = OUT / "statistik.json"
     st = json.loads(fs.read_text(encoding="utf-8"))
     t13 = st["tabel"]["13"]
-    t13["kolom"] = ["Pulau", "S1 (ha)", "S2 (ha)", "S3 (ha)", "N (ha)", "Mangrove eksisting (ha)", *[f"Prioritas {c.lower()} (ha)" for c in kelas_p], "Sumber elevasi"]
+    t13["kolom"] = ["Pulau", "S1 (ha)", "S2 (ha)", "S3 (ha)", "N (ha)", "Mangrove eksisting (ha)", *[(f"{c} (ha)" if c.startswith("Bersyarat") else f"Prioritas {c[0].lower() + c[1:]} (ha)") for c in kelas_p], "Sumber elevasi"]
     pl = lambda k, c: round(float(prio[(prio.pulau == k) & (prio.prioritas == c)].luas_ha.sum()), 2)
     t13["baris"] = [[PULAU[k], *[round(float(r[c]), 2) for c in ["S1", "S2", "S3", "N", "Mangrove eksisting"]], *[pl(k, c) for c in kelas_p],
                      r.sumber_elevasi] for k, r in lk.iterrows()]
