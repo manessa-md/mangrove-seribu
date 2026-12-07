@@ -76,9 +76,9 @@
   const STRUK = { "Breakwater laut dangkal": "#6a3d9a", "Breakwater lepas pantai": "#e31a1c", "Jetty / dermaga": "#ff7f00",
     "Tanggul beton / seawall": "#525252", "Struktur lain (tanpa atribut)": "#a6761d" };
   const fmtRp = v => v == null ? "–" : v >= 1e9 ? `Rp ${fmt(v / 1e9, 2)} M` : `Rp ${fmt(v / 1e6, 0)} jt`;
-  const TAHAP = { "I": "#b2182b", "II": "#ef8a62", "III": "#f6c85f", "Bersyarat": "#7b3294" };
-  const TAHAP_NM = { "I": "Tahap I (2027)", "II": "Tahap II (2028–2029)", "III": "Tahap III (2030)", "Bersyarat": "Bersyarat: di bawah LLWS (P-1 saja)" };
-  const tahapKey = p => p.status === "Bersyarat" ? "Bersyarat" : p.tahap;
+  const TAHAP = { "I": "#b2182b", "II": "#ef8a62", "III": "#f6c85f", "Cadangan": "#9e9e9e", "Bersyarat": "#7b3294" };
+  const TAHAP_NM = { "I": "Tahap I (2027)", "II": "Tahap II (2028–2029)", "III": ST.versi_lokasi ? "Tahap III (2030–2031)" : "Tahap III (2030)", "Cadangan": "Cadangan (pasca-2031)", "Bersyarat": "Bersyarat: di bawah LLWS (P-1 saja)" };
+  const tahapKey = p => p.status === "Bersyarat" || p.status === "Cadangan" ? p.status : p.tahap;
   const TEKNIK_WARNA = { "T-A": "#e7298a", "T-B": "#7570b3", "T-C": "#d95f02", "T-E": "#e6ab02", "T-F": "#a6761d", "P-1": "#1f78b4" };
   const ZONA_NM = { Z1: "di atas MHW", Z2: "MLW–MHW", Z3: "LLWS–MLW", Z4: "di bawah LLWS" };
   const TEKNIK_INFO = Object.fromEntries(((ST.teknik || {}).baris || []).map(r => [r[0], { pola: r[4], jenis: r[5], catatan: r[6] }]));
@@ -211,10 +211,10 @@
       popup: p => popupTable(`Angin – ${MUSIM_NM[p.musim]}`, [["Pulau", PULAU[p.pulau]], ["Kecepatan U10 (m/s)", p.U10_ms], ["Arah datang (°)", `${p.dari}° (${p.dari_ma})`]]),
       legend: () => `<div class="lt">Angin ${MUSIM_NM[musim]}</div><div class="row"><span class="sw l" style="background:#222"></span>panah = arah tiup (dari pilihan musim di atas)</div>` },
     { id: "rencana", grp: "Rencana aksi", label: "Lokasi rencana aksi (tahap pelaksanaan)", file: "rencana_aksi", on: false, sw: "#b2182b",
-      style: f => { const k = tahapKey(f.properties); return { color: k === "Bersyarat" ? TAHAP[k] : "#3b0d0d", weight: k === "Bersyarat" ? 1.6 : 1, dashArray: k === "Bersyarat" ? "4 3" : null,
-        fillColor: TAHAP[k] || "#999", fillOpacity: k === "Bersyarat" ? .25 : .85 }; },
+      style: f => { const k = tahapKey(f.properties); const b = k === "Bersyarat" || k === "Cadangan"; return { color: b ? TAHAP[k] : "#3b0d0d", weight: b ? 1.6 : 1, dashArray: b ? "4 3" : null,
+        fillColor: TAHAP[k] || "#999", fillOpacity: b ? .3 : .85 }; },
       popup: p => popupRencana(p),
-      legend: () => `<div class="lt">Rencana aksi – tahap pelaksanaan</div>` + Object.entries(TAHAP).map(([k, c]) => `<div class="row"><span class="sw" style="background:${c}${k === "Bersyarat" ? ";opacity:.5" : ""}"></span>${TAHAP_NM[k]}</div>`).join("") },
+      legend: () => `<div class="lt">Rencana aksi – tahap pelaksanaan</div>` + Object.entries(TAHAP).map(([k, c]) => `<div class="row"><span class="sw" style="background:${c}${k === "Bersyarat" || k === "Cadangan" ? ";opacity:.5" : ""}"></span>${TAHAP_NM[k]}</div>`).join("") },
     { id: "teknik", grp: "Rencana aksi", label: "Teknik pemulihan per lokasi", file: "rencana_aksi", on: false, sw: "#2f8466",
       style: f => { const b = f.properties.status === "Bersyarat" || f.properties.status === "Cadangan";
         return { color: "#111", weight: 1.2, dashArray: b ? "4 3" : null, fillColor: TEKNIK_WARNA[f.properties.teknik] || "#999", fillOpacity: b ? .45 : .9 }; },
@@ -413,9 +413,10 @@
     if (!r) return "";
     const tp = (ST.teknik_pulau || {})[k];
     const th = [2027, 2028, 2029, 2030, 2031].map(y => [y, r[`Luas tanam ${y} (ha)`]]).filter(([, v]) => v > 0);
-    return `<h3>Rencana aksi ${esc(ST.versi)}</h3>
+    return `<h3>Rencana aksi ${esc(ST.versi_lokasi || ST.versi)}</h3>
       <table class="kv"><tr><td>Luas tanam dasar + pilot</td><td>${fmt(r["Total dasar+pilot (ha)"])} ha</td></tr>
         ${th.map(([y, v]) => `<tr><td>&nbsp;&nbsp;tahun ${y}</td><td>${fmt(v)} ha</td></tr>`).join("")}
+        ${r["Cadangan pasca-2031 (ha)"] > 0 ? `<tr><td>Cadangan pasca-2031</td><td>${fmt(r["Cadangan pasca-2031 (ha)"])} ha</td></tr>` : ""}
         ${r["Bersyarat (ha)"] > 0 ? `<tr><td>Bersyarat (di bawah LLWS, P-1 saja)</td><td>${fmt(r["Bersyarat (ha)"])} ha</td></tr>` : ""}
         <tr><td>Kebutuhan bibit</td><td>${fmt(r["Bibit dasar+pilot (batang)"], 0)} batang</td></tr>
         <tr><td>Biaya pembangunan (dasar + pilot)</td><td>${fmtRp(r["Pembangunan dasar+pilot (Rp)"])}</td></tr></table>
@@ -612,7 +613,7 @@
 
   /* ---------------- Strategi ---------------- */
   if (ST.versi) {
-    const rt = ST.rekap_pulau.TOTAL || {}, ag = ST.anggaran, ie = ST.ifas_efas || {}, rs = ie.ringkasan || {};
+    const RP = ST.rencana_pulau, rt = ST.rekap_pulau.TOTAL || {}, ag = ST.anggaran, ie = ST.ifas_efas || {}, rs = ie.ringkasan || {};
     const agRow = nm => (ag.baris.find(r => r[0] === nm) || []);
     const totDasar = agRow("TOTAL ANGGARAN DASAR"), totBers = agRow("Total bersyarat termasuk kontinjensi");
     const tbl = (t, cols) => `<div class="dtable-wrap"><table class="dtable left"><thead><tr>${cols.map(i => `<th>${esc(t.kolom[i])}</th>`).join("")}</tr></thead>
@@ -637,12 +638,12 @@
     const tows = ST.tows.baris, grpT = { SO: "Kekuatan–Peluang (SO)", ST: "Kekuatan–Ancaman (ST)", WO: "Kelemahan–Peluang (WO)", WT: "Kelemahan–Ancaman (WT)" };
     $("#tab-strategi").innerHTML = `
       <h2>Strategi &amp; rencana aksi pemulihan</h2>
-      <p class="cap">Versi ${esc(ST.versi)} · ${esc(ST.dasar_data)}</p>
+      <p class="cap">${RP ? `Lokasi, luas tanam dan anggaran per pulau: rencana aksi per pulau ${esc(RP.versi)} dari lokasi prioritas ${esc(RP.versi_prioritas)}_Edited. Strategi, matriks dan anggaran tahunan tingkat Kepulauan Seribu: ${esc(ST.versi)}.` : `Versi ${esc(ST.versi)} · ${esc(ST.dasar_data)}`}</p>
       <div class="kpis">
         <div class="kpi"><div class="v">${fmt(rt["Total dasar+pilot (ha)"])} ha</div><div class="l">luas tanam ${thn[0]}–${thn.at(-1)} (dasar + pilot)</div></div>
         <div class="kpi"><div class="v">${fmt(rt["Bibit dasar+pilot (batang)"], 0)}</div><div class="l">bibit (batang, belum termasuk sulaman)</div></div>
-        <div class="kpi"><div class="v">${fmtRp(totDasar[6])}</div><div class="l">anggaran dasar 2027–2031 (termasuk kontinjensi)</div></div>
-        <div class="kpi"><div class="v">${fmt(rt["Bersyarat (ha)"])} ha</div><div class="l">bersyarat di bawah LLWS, P-1 saja (${fmtRp(totBers[6])})</div></div>
+        <div class="kpi"><div class="v">${fmtRp(RP ? RP.anggaran_dasar_rp : totDasar[6])}</div><div class="l">${RP ? "anggaran dasar 2027–2031, jumlah per pulau (tanpa komponen tingkat Kepulauan Seribu)" : "anggaran dasar 2027–2031 (termasuk kontinjensi)"}</div></div>
+        <div class="kpi"><div class="v">${fmt(rt["Bersyarat (ha)"])} ha</div><div class="l">bersyarat di bawah LLWS, P-1 saja (${fmtRp(RP ? RP.bersyarat_rp : totBers[6])})</div></div>
       </div>
       <p><button class="btn" id="btn-rencana">Tampilkan lokasi rencana aksi di peta</button></p>
       <h3>Arah kebijakan</h3>
@@ -659,11 +660,11 @@
       ${Object.entries(grpT).map(([g, nm]) => { const r = tows.filter(x => x[1] === g); return r.length ? `<div class="qs"><div class="ql">${nm}</div><ul class="lst">${r.map(x => `<li><b>${esc(x[0])}</b> ${esc(x[2])} <small class="muted">(${esc(x[4])})</small></li>`).join("")}</ul></div>` : ""; }).join("")}
       ${ST.tipologi ? `<h3>Tipologi pulau</h3>${ST.tipologi.baris.map(r => `<div class="qs"><div class="ql">${esc(r[0])} — ${esc(r[1])}</div>
         <p style="font-size:.84rem;margin:2px 0">${esc(r[3])}</p><p class="cap" style="margin:0">${esc(r[2])}</p></div>`).join("")}` : ""}
-      ${htmlPL}
+      ${RP ? "" : htmlPL}
       <h3>Tahapan pelaksanaan</h3>
       ${ST.tahapan ? `<ul class="lst">${ST.tahapan.butir.map(t => { const [a, ...b] = t.split(": "); return `<li><b>${esc(a)}:</b> ${esc(b.join(": "))}</li>`; }).join("")}</ul>` : ""}
       <div class="chartbox" style="height:300px"><canvas id="ch-tanam"></canvas></div>
-      <p class="cap">Luas tanam per pulau per tahun (ha), lokasi dasar + pilot.</p>
+      <p class="cap">Luas tanam per pulau per tahun (ha), lokasi dasar + pilot.${RP ? ` Cadangan pasca-2031: ${fmt(rt["Cadangan pasca-2031 (ha)"])} ha.` : ""}</p>
       <h3>Teknik penanaman</h3>
       ${tbl(ST.teknik, [0, 1, 2, 3, 5])}
       ${ST.teknik_pulau ? `<h3 id="anl-teknik">Analisis teknik pemulihan per lokasi</h3>
@@ -678,7 +679,7 @@
       <div id="at-tabel"><div class="note">Memuat lokasi…</div></div>` : ""}
       <h3>Anggaran 2027–2031</h3>
       <div class="chartbox" style="height:280px"><canvas id="ch-anggaran"></canvas></div>
-      <p class="cap">Harga satuan indikatif; perlu disesuaikan dengan SSH/HSPK DKI Jakarta tahun anggaran berjalan. Perluasan bersyarat di luar anggaran dasar.</p>
+      <p class="cap">Harga satuan indikatif; perlu disesuaikan dengan SSH/HSPK DKI Jakarta tahun anggaran berjalan. Perluasan bersyarat di luar anggaran dasar.${RP ? ` Rincian tahunan ini masih dari rencana aksi tingkat Kepulauan Seribu ${esc(ST.versi)} (belum diperbarui ke ${esc(RP.versi)}).` : ""}</p>
       <h3>Matriks rencana aksi</h3>
       ${ST.matriks.baris.map(r => `<details class="exp"><summary><b>${esc(r[0])}</b> — ${esc(r[1])}</summary><table class="kv">
         ${[[2, "Lokasi"], [3, "2027"], [4, "2028–2029"], [5, "2030–2031"], [6, "Indikator"], [7, "Penanggung jawab"], [8, "Mitra"], [9, "Anggaran"]].map(([i, l]) =>

@@ -82,6 +82,76 @@ def aturan_teknik(r, nama):
     return k, f"Paparan {str(pap).lower()} di zona {z} ({ZONA_NM.get(z, '')}) → {k} {nama.get(k, '')}."
 
 
+def rencana_pulau(st):
+    """v14e+: rencana aksi per pulau (06_STRATEGI_RENCANA_AKSI/03_Rencana_Aksi/MGV-KS_RencanaAksiPulau_KS_vNNe.xlsx) dari
+    lokasi prioritas v14_Edited. Menggantikan rekap per pulau dan lapisan lokasi rencana aksi; komponen tingkat Kepulauan Seribu
+    (TOWS, IFAS/EFAS, matriks, anggaran tahunan) tetap dari MGV-KS_RencanaAksi_KS_vNN."""
+    fs = [(int(m.group(1)), f) for f in (SR / "03_Rencana_Aksi").glob("MGV-KS_RencanaAksiPulau_KS_v*.xlsx")
+          if (m := re.search(r"_v(\d+)(\w*)\.xlsx$", f.name))]
+    if not fs:
+        return
+    fx = max(fs)[1]
+    VP = re.search(r"_(v\d+\w*)\.xlsx$", fx.name).group(1)
+    X = pd.ExcelFile(fx)
+    rk, la = X.parse("REKAP_PULAU"), X.parse("LOKASI_AKSI")
+    cat = [str(t) for t in X.parse("CATATAN").iloc[:, 0].dropna()]
+    sys.path.insert(0, str(Path(__file__).parent))
+    from build_analisis import prioritas_terbaru
+    PV, prio = prioritas_terbaru(SRC / "04_PENGOLAHAN_ANALISIS")
+    THN = [2027, 2028, 2029, 2030, 2031]
+    # rekap per pulau dengan kunci yang sama seperti RencanaAksi_KS (dipakai panel pulau & grafik)
+    rek = {}
+    for r in rk.to_dict("records"):
+        d = {"Pulau": r["nama"], "Rekomendasi tanam (ha)": bersih(r["rekomendasi_tanam_ha"]),
+             **{f"Luas tanam {y} (ha)": bersih(r[f"tanam_{y}_ha"]) for y in THN},
+             "Total dasar+pilot (ha)": round(sum(float(r[f"tanam_{y}_ha"]) for y in THN), 2),
+             "Bersyarat (ha)": bersih(r["bersyarat_ha"]), "Cadangan pasca-2031 (ha)": bersih(r["cadangan_ha"]),
+             "Bibit dasar+pilot (batang)": bersih(r["bibit_2027_2031"]), "Pembangunan dasar+pilot (Rp)": bersih(r["anggaran_dasar_Rp"]),
+             "Pembangunan bersyarat (Rp)": bersih(r["bersyarat_Rp"]), "APO (m)": bersih(r["APO_m"]), "P-1 (m)": bersih(r["P1_m"]),
+             "Kebun bibit (m2)": bersih(r["kebun_m2"])}
+        rek[r["pulau"]] = d
+    num = [k for k in next(iter(rek.values())) if k != "Pulau"]
+    rek["TOTAL"] = {"Pulau": "Total", **{k: round(sum((d[k] or 0) for d in rek.values()), 2) for k in num}}
+    st["rekap_pulau"] = rek
+    st["versi_lokasi"] = VP
+    st["rencana_pulau"] = {"versi": VP, "versi_prioritas": PV, "catatan": cat,
+                           "anggaran_dasar_rp": rek["TOTAL"]["Pembangunan dasar+pilot (Rp)"], "bersyarat_rp": rek["TOTAL"]["Pembangunan bersyarat (Rp)"]}
+    # lokasi aksi: gabung baris per lokasi (satu lokasi bisa ditanam bertahap beberapa tahun) + geometri prioritas
+    la["biaya_rp"] = la[["biaya_tanam", "biaya_rumpun", "biaya_APO"]].sum(axis=1)
+    rows = []
+    for idl, d in la.groupby("id_lokasi", sort=False):
+        r0 = d.iloc[0]
+        th = sorted(int(t) for t in d.tahun if pd.notna(t) and int(t) <= 2031)
+        rows.append({"id_lokasi": idl, "status": r0.status, "teknik": r0.teknik, "zona": r0.zona_pasut, "paparan": r0.paparan,
+                     "p1": int(bool(r0.perlu_P1)), "tahun": (str(th[0]) if len(set(th)) == 1 else f"{th[0]}–{th[-1]}") if th else None,
+                     "tahap": None if not th else ("I" if th[0] == 2027 else "II" if th[0] <= 2029 else "III"),
+                     "bibit": int(d.bibit.sum()), "apo_m": round(float(d.panjang_APO_m.sum()), 0), "biaya_rp": float(d.biaya_rp.sum())})
+    a = pd.DataFrame(rows)
+    kp = ["id_lokasi", "pulau", "prioritas", "luas_ha", "blok", "elevasi_median_m", "LRR_min_m_th", "hs_median_m", "jarak_darat_median_m", "catatan", "geometry"]
+    g = prio[[c for c in kp if c in prio.columns]].rename(columns={"hs_median_m": "hs_m", "jarak_darat_median_m": "jarak_darat_m"})
+    gl = g.merge(a, on="id_lokasi", how="inner")
+    gb = g[g.prioritas.str.startswith("Bersyarat") & ~g.id_lokasi.isin(a.id_lokasi)].assign(status="Bersyarat", teknik="P-1", p1=1)
+    if "zona_pasut" in prio.columns:
+        gb["zona"] = gb.id_lokasi.map(dict(zip(prio.id_lokasi, prio.zona_pasut)))
+        gb["paparan"] = gb.id_lokasi.map(dict(zip(prio.id_lokasi, prio.paparan)))
+    g = gpd.GeoDataFrame(pd.concat([gl, gb], ignore_index=True), crs=prio.crs)
+    g["geometry"] = g.geometry.simplify(1, preserve_topology=True)
+    st["teknik_pulau"] = {}
+    for (pl, tkn), d in g.groupby(["pulau", "teknik"]):
+        st["teknik_pulau"].setdefault(pl, {})[tkn] = {"n": int(len(d)), "ha": round(float(d.luas_ha.sum()), 2)}
+    st["aturan_teknik"] = [t for t in cat if t.startswith("Kapasitas")]
+    feats = []
+    for _, r in g.to_crs(4326).iterrows():
+        p = {k: bersih(v) for k, v in r.items() if k != "geometry"}
+        feats.append({"type": "Feature", "properties": p, "geometry": json.loads(gpd.GeoSeries([r.geometry]).to_json())["features"][0]["geometry"]})
+    txt = json.dumps({"type": "FeatureCollection", "features": feats}, ensure_ascii=False, separators=(",", ":"))
+    txt = re.sub(r"(-?\d+\.\d{6})\d+", r"\1", txt)
+    (OUT / "rencana_aksi.geojson").write_text(txt, encoding="utf-8")
+    st.pop("peta", None)   # peta tahap v08 tidak lagi sesuai lokasi v14e
+    print(f"rencana aksi per pulau {VP} (prioritas {PV}): {len(feats)} lokasi | dasar+pilot {rek['TOTAL']['Total dasar+pilot (ha)']} ha, "
+          f"cadangan {rek['TOTAL']['Cadangan pasca-2031 (ha)']} ha, bersyarat {rek['TOTAL']['Bersyarat (ha)']} ha, anggaran dasar Rp {rek['TOTAL']['Pembangunan dasar+pilot (Rp)']:,.0f}")
+
+
 def main():
     fx = terbaru("03_Rencana_Aksi", "MGV-KS_RencanaAksi_KS_v*.xlsx")
     if fx is None:
@@ -164,6 +234,7 @@ def main():
     fp = terbaru("03_Rencana_Aksi", "MGV-KS_PetaTahapRencanaAksi_KS_v*.png")
     if fp is not None:
         shutil.copy(fp, OUT / "peta_rencana_aksi.png"); st["peta"] = "data/peta_rencana_aksi.png"
+    rencana_pulau(st)
     (OUT / "strategi.json").write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
     print("strategi.json", V, "| total:", st["rekap_pulau"].get("TOTAL", {}).get("Total dasar+pilot (ha)"), "ha")
 
